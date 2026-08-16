@@ -41,17 +41,14 @@ jobs:
             "https://rest.fnar.net/exchange/all" \
             -o prun_station_trader_github_pages/site/data/exchange.json
 
-      - name: Create market timestamp
+      - name: Validate market data and create timestamp
         run: |
           python - <<'PY'
           import json
           from datetime import datetime, timezone
           from pathlib import Path
 
-          file = Path(
-              "prun_station_trader_github_pages/site/data/exchange.json"
-          )
-
+          file = Path("prun_station_trader_github_pages/site/data/exchange.json")
           data = json.loads(file.read_text(encoding="utf-8"))
 
           if not isinstance(data, list):
@@ -60,20 +57,55 @@ jobs:
           if len(data) < 10:
               raise SystemExit("FIO returned too little market data.")
 
+          required = {"MaterialTicker", "ExchangeCode", "Bid", "Ask", "Demand", "Supply"}
+          if not any(required.issubset(row.keys()) for row in data if isinstance(row, dict)):
+              raise SystemExit("FIO exchange data does not contain the expected market fields.")
+
           meta = {
               "updated_at": datetime.now(timezone.utc).isoformat(),
               "source": "FIO /exchange/all",
               "rows": len(data)
           }
 
-          Path(
-              "prun_station_trader_github_pages/site/data/meta.json"
-          ).write_text(
+          Path("prun_station_trader_github_pages/site/data/meta.json").write_text(
               json.dumps(meta, indent=2),
               encoding="utf-8"
           )
 
           print(f"Loaded {len(data)} market rows.")
+          PY
+
+      - name: Adapt trader to current FIO exchange fields
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("prun_station_trader_github_pages/site/index.html")
+          text = path.read_text(encoding="utf-8")
+
+          replacements = {
+              'const avg7 = firstNum(r, ["AverageTraded7D","AvgTraded7D","averageTraded7D"]) ?? 0;':
+                  'const avg7 = Math.max(0, Math.min(firstNum(r, ["Demand","demand"]) ?? 0, firstNum(r, ["Supply","supply"]) ?? 0));',
+              'Market share of 7d vol %': 'Max % of visible depth',
+              'Minimum average traded / day (7d)': 'Minimum two-sided depth',
+              'Best activity-adjusted': 'Best depth-adjusted',
+              'data-sort="avg7">7d/day ↕': 'data-sort="avg7">2-sided depth ↕',
+              'data-sort="activityProfit">Activity adj. ↕': 'data-sort="activityProfit">Depth adj. ↕',
+              'Activity-adjusted profit = net profit/unit × min(capital-limited quantity, selected share of 7-day average daily traded volume). It is a ranking heuristic, not a forecast.':
+                  'Depth-adjusted profit = net profit/unit × min(capital-limited quantity, selected share of visible two-sided market depth). It is a ranking heuristic, not a forecast.',
+              'AvgTraded7D_perDay': 'TwoSidedVisibleDepth',
+              'ActivityAdjustedProfit': 'DepthAdjustedProfit',
+              'No candidates match the current exchange and filters.':
+                  'No candidates match the current exchange and filters. Try lowering Minimum net ROI or Minimum two-sided depth.'
+          }
+
+          for old, new in replacements.items():
+              if old not in text:
+                  print(f"Warning: text not found: {old[:70]}")
+              text = text.replace(old, new)
+
+          path.write_text(text, encoding="utf-8")
+          print("Updated trader for current FIO market schema.")
           PY
 
       - name: Configure GitHub Pages
