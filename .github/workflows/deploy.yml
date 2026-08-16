@@ -1,0 +1,98 @@
+name: Refresh PrUn market data and deploy
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+  schedule:
+    - cron: "3,13,23,33,43,53 * * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Download Prosperous Universe market data
+        run: |
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --retry 4 \
+            --retry-delay 3 \
+            --max-time 60 \
+            -H "Accept: application/json" \
+            "https://rest.fnar.net/exchange/all" \
+            -o prun_station_trader_github_pages/site/data/exchange.json
+
+      - name: Create market timestamp
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          file = Path(
+              "prun_station_trader_github_pages/site/data/exchange.json"
+          )
+
+          data = json.loads(file.read_text(encoding="utf-8"))
+
+          if not isinstance(data, list):
+              raise SystemExit("FIO response was not a list.")
+
+          if len(data) < 10:
+              raise SystemExit("FIO returned too little market data.")
+
+          meta = {
+              "updated_at": datetime.now(timezone.utc).isoformat(),
+              "source": "FIO /exchange/all",
+              "rows": len(data)
+          }
+
+          Path(
+              "prun_station_trader_github_pages/site/data/meta.json"
+          ).write_text(
+              json.dumps(meta, indent=2),
+              encoding="utf-8"
+          )
+
+          print(f"Loaded {len(data)} market rows.")
+          PY
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: prun_station_trader_github_pages/site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
