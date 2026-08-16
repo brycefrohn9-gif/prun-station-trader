@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PrUn Station Trader</title>
+  <style>
+    :root{
+      --bg:#071014;
+      --panel:#0b171d;
+      --panel2:#0e2028;
+      --line:#1a3a45;
+      --text:#d7edf3;
+      --muted:#7fa2ad;
+      --good:#71e0a6;
+      --warn:#f1c56f;
+      --bad:#ff7d82;
+      --accent:#68c6e8;
+      --accent2:#a7efff;
+      --shadow:0 10px 30px rgba(0,0,0,.22);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:
+        linear-gradient(rgba(104,198,232,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(104,198,232,.025) 1px, transparent 1px),
+        var(--bg);
+      background-size:24px 24px;
+      color:var(--text);
+      font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    }
+    button,input,select{font:inherit}
+    .app{max-width:1500px;margin:0 auto;padding:20px}
+    .topbar{
+      display:flex;gap:18px;align-items:flex-start;justify-content:space-between;
+      margin-bottom:16px;
+    }
+    h1{font-size:22px;margin:0 0 5px;letter-spacing:.04em}
+    .sub{color:var(--muted);font-size:12px}
+    .status{
+      border:1px solid var(--line);background:var(--panel);padding:8px 11px;
+      border-radius:7px;color:var(--muted);white-space:nowrap
+    }
+    .status.ok{color:var(--good);border-color:#24543c}
+    .status.err{color:var(--bad);border-color:#6a3134}
+    .grid{
+      display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start
+    }
+    .panel{
+      background:linear-gradient(180deg,rgba(14,32,40,.96),rgba(10,23,29,.96));
+      border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)
+    }
+    .controls{padding:14px;position:sticky;top:12px}
+    .section{padding:0 0 13px;margin:0 0 13px;border-bottom:1px solid var(--line)}
+    .section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+    .section h2{font-size:12px;margin:0 0 10px;color:var(--accent2);letter-spacing:.08em;text-transform:uppercase}
+    label{display:block;color:var(--muted);font-size:11px;margin:8px 0 4px}
+    input,select{
+      width:100%;border:1px solid var(--line);border-radius:6px;
+      background:#08141a;color:var(--text);padding:8px 9px;outline:none
+    }
+    input:focus,select:focus{border-color:var(--accent)}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    button,.filebtn{
+      border:1px solid #2c6476;background:#0d2a34;color:var(--accent2);
+      border-radius:6px;padding:8px 10px;cursor:pointer;text-align:center
+    }
+    button:hover,.filebtn:hover{background:#123642}
+    button.secondary,.filebtn.secondary{border-color:var(--line);background:#0a1a20;color:var(--text)}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    input[type=file]{display:none}
+    .hint{font-size:11px;color:var(--muted);margin-top:7px}
+    .main{min-width:0}
+    .summary{
+      display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:10px;margin-bottom:12px
+    }
+    .card{padding:11px 12px}
+    .card .k{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+    .card .v{font-size:17px;margin-top:3px}
+    .toolbar{
+      display:grid;grid-template-columns:1fr auto auto;gap:8px;padding:10px;margin-bottom:10px
+    }
+    .tablewrap{overflow:auto;max-height:calc(100vh - 230px);border-radius:10px}
+    table{width:100%;border-collapse:collapse;min-width:1180px}
+    th,td{padding:9px 9px;border-bottom:1px solid #14313a;text-align:right;white-space:nowrap}
+    th{
+      position:sticky;top:0;background:#0e222a;color:#8eb5c1;font-size:10px;
+      text-transform:uppercase;letter-spacing:.05em;z-index:2;cursor:pointer
+    }
+    th:first-child,td:first-child{text-align:left}
+    tbody tr:hover{background:rgba(104,198,232,.045)}
+    .ticker{font-weight:700;color:var(--accent2)}
+    .good{color:var(--good)}
+    .warn{color:var(--warn)}
+    .bad{color:var(--bad)}
+    .muted{color:var(--muted)}
+    .pill{
+      display:inline-block;padding:2px 6px;border-radius:999px;border:1px solid var(--line);
+      font-size:10px;color:var(--muted)
+    }
+    .copy{
+      padding:4px 7px;font-size:10px;border-color:var(--line);background:#0a1a20
+    }
+    .empty{padding:42px;text-align:center;color:var(--muted)}
+    .foot{margin-top:10px;color:var(--muted);font-size:10px}
+    .notice{
+      margin:0 0 12px;padding:10px 12px;border-left:3px solid var(--warn);
+      background:#19170d;color:#d9c590
+    }
+    @media(max-width:1050px){
+      .grid{grid-template-columns:1fr}
+      .controls{position:static}
+      .summary{grid-template-columns:repeat(2,1fr)}
+      .tablewrap{max-height:none}
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div>
+      <h1>PrUn // Station Trader</h1>
+      <div class="sub">single-CX market-making scanner · hosted FIO snapshot</div>
+    </div>
+    <div id="status" class="status">Not loaded</div>
+  </div>
+
+  <div id="notice" class="notice" hidden></div>
+
+  <div class="grid">
+    <aside class="panel controls">
+      <div class="section">
+        <h2>Market data</h2>
+        <label>Commodity Exchange</label>
+        <select id="exchange"><option value="">Load data first</option></select>
+        <div class="buttons" style="margin-top:9px">
+          <button id="refresh">Fetch FIO</button>
+          <label class="filebtn secondary">Load JSON<input id="jsonFile" type="file" accept=".json,application/json"></label>
+        </div>
+        <div class="hint">No installation is required. This hosted version reads a same-origin FIO market snapshot refreshed automatically by GitHub Actions.</div>
+      </div>
+
+      <div class="section">
+        <h2>Capital & execution</h2>
+        <label>Trading capital</label>
+        <input id="capital" type="number" min="0" step="1000" value="100000">
+        <div class="row2">
+          <div>
+            <label>Max % per material</label>
+            <input id="allocation" type="number" min="1" max="100" step="1" value="20">
+          </div>
+          <div>
+            <label>Market share of 7d vol %</label>
+            <input id="marketShare" type="number" min="0.1" max="100" step="0.1" value="5">
+          </div>
+        </div>
+        <div class="row2">
+          <div>
+            <label>Price improvement</label>
+            <input id="step" type="number" min="0" step="0.01" value="0.01">
+          </div>
+          <div>
+            <label>Fee per side %</label>
+            <input id="fee" type="number" min="0" max="100" step="0.01" value="0">
+          </div>
+        </div>
+        <div class="hint">Suggested bid = current bid + improvement. Suggested ask = current ask − improvement. Set improvement to 0 to quote at the current best prices.</div>
+      </div>
+
+      <div class="section">
+        <h2>Filters</h2>
+        <label>Minimum net ROI %</label>
+        <input id="minRoi" type="number" step="0.1" value="1">
+        <label>Minimum average traded / day (7d)</label>
+        <input id="minVolume" type="number" min="0" step="1" value="10">
+        <label>Material ticker search</label>
+        <input id="search" type="text" placeholder="RAT, H2O, STL…">
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px">
+          <input id="requireTwoSided" type="checkbox" checked style="width:auto">
+          Require both bid and ask
+        </label>
+      </div>
+
+      <div class="section">
+        <h2>Interpretation</h2>
+        <div class="hint">
+          This scanner models a passive station-trading cycle: your buy limit fills first, then your sell limit fills later.
+          “Cycle profit” is not guaranteed and does not include transport, currency conversion, price movement, or opportunity cost.
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="summary">
+        <div class="panel card"><div class="k">Candidates</div><div id="sCandidates" class="v">—</div></div>
+        <div class="panel card"><div class="k">Best net ROI</div><div id="sRoi" class="v">—</div></div>
+        <div class="panel card"><div class="k">Best cycle profit</div><div id="sProfit" class="v">—</div></div>
+        <div class="panel card"><div class="k">Best activity-adjusted</div><div id="sActivity" class="v">—</div></div>
+        <div class="panel card"><div class="k">Data timestamp</div><div id="sTime" class="v" style="font-size:12px">—</div></div>
+      </div>
+
+      <div class="panel toolbar">
+        <input id="quickSearch" type="text" placeholder="Filter current table by ticker…">
+        <button id="exportCsv" class="secondary">Export CSV</button>
+        <button id="reset" class="secondary">Reset settings</button>
+      </div>
+
+      <div class="panel tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="ticker">Material ↕</th>
+              <th data-sort="bid">Bid ↕</th>
+              <th data-sort="ask">Ask ↕</th>
+              <th data-sort="spread">Spread ↕</th>
+              <th data-sort="roi">Net ROI ↕</th>
+              <th data-sort="avg7">7d/day ↕</th>
+              <th data-sort="demand">Demand ↕</th>
+              <th data-sort="supply">Supply ↕</th>
+              <th data-sort="qty">Qty/cycle ↕</th>
+              <th data-sort="capitalUsed">Capital used ↕</th>
+              <th data-sort="cycleProfit">Cycle profit ↕</th>
+              <th data-sort="activityProfit">Activity adj. ↕</th>
+              <th>APEX</th>
+            </tr>
+          </thead>
+          <tbody id="body">
+            <tr><td colspan="13" class="empty">Fetch FIO data or load a saved <code>/exchange/all</code> JSON file.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="foot">Activity-adjusted profit = net profit/unit × min(capital-limited quantity, selected share of 7-day average daily traded volume). It is a ranking heuristic, not a forecast.</div>
+    </main>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const DATA_URL = "./data/exchange.json";
+  const META_URL = "./data/meta.json";
+  const CACHE_KEY = "prun_station_trader_hosted_exchange_v1";
+  const CACHE_TIME_KEY = "prun_station_trader_hosted_time_v1";
+  let raw = [];
+  let rows = [];
+  let sortKey = "activityProfit";
+  let sortDir = -1;
+  let loadedAt = null;
+
+  const $ = id => document.getElementById(id);
+  const controls = ["capital","allocation","marketShare","step","fee","minRoi","minVolume","search","requireTwoSided","quickSearch"];
+
+  const n = v => {
+    const x = Number(v);
+    return Number.isFinite(x) ? x : null;
+  };
+
+  const firstNum = (obj, keys) => {
+    for (const k of keys) {
+      const x = n(obj?.[k]);
+      if (x !== null) return x;
+    }
+    return null;
+  };
+
+  const fmt = (v, digits=2) => v == null || !Number.isFinite(v)
+    ? "—"
+    : new Intl.NumberFormat(undefined,{maximumFractionDigits:digits}).format(v);
+
+  const money = v => fmt(v, 2);
+  const pct = v => v == null || !Number.isFinite(v) ? "—" : `${fmt(v,2)}%`;
+
+  function setStatus(text, type="") {
+    $("status").textContent = text;
+    $("status").className = `status ${type}`.trim();
+  }
+
+  function showNotice(text="") {
+    $("notice").hidden = !text;
+    $("notice").textContent = text;
+  }
+
+  function normalizeArray(data) {
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.data)) return data.data;
+    if (Array.isArray(data?.results)) return data.results;
+    throw new Error("Could not find an array in the JSON response.");
+  }
+
+  function exchangeCode(r) {
+    return String(r.ExchangeCode ?? r.exchangeCode ?? r.ExchangeTicker ?? "").trim();
+  }
+
+  function materialTicker(r) {
+    return String(r.MaterialTicker ?? r.materialTicker ?? r.Ticker ?? "").trim().toUpperCase();
+  }
+
+  function hydrateExchanges() {
+    const current = $("exchange").value;
+    const ex = [...new Set(raw.map(exchangeCode).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    $("exchange").innerHTML = ex.map(x => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join("");
+    if (current && ex.includes(current)) $("exchange").value = current;
+    else if (ex.length) $("exchange").value = ex[0];
+  }
+
+  function settings() {
+    return {
+      capital: Math.max(0, n($("capital").value) ?? 0),
+      allocation: Math.min(1, Math.max(0, (n($("allocation").value) ?? 20) / 100)),
+      marketShare: Math.min(1, Math.max(0, (n($("marketShare").value) ?? 5) / 100)),
+      step: Math.max(0, n($("step").value) ?? 0),
+      fee: Math.max(0, (n($("fee").value) ?? 0) / 100),
+      minRoi: n($("minRoi").value) ?? 0,
+      minVolume: Math.max(0, n($("minVolume").value) ?? 0),
+      search: ($("search").value || "").trim().toUpperCase(),
+      quickSearch: ($("quickSearch").value || "").trim().toUpperCase(),
+      twoSided: $("requireTwoSided").checked
+    };
+  }
+
+  function analyze(r, s) {
+    const ticker = materialTicker(r);
+    const bid = firstNum(r, ["Bid","bid","BestBid"]);
+    const ask = firstNum(r, ["Ask","ask","BestAsk"]);
+    const avg7 = firstNum(r, ["AverageTraded7D","AvgTraded7D","averageTraded7D"]) ?? 0;
+    const demand = firstNum(r, ["Demand","demand"]) ?? 0;
+    const supply = firstNum(r, ["Supply","supply"]) ?? 0;
+
+    if (!ticker) return null;
+    if (s.twoSided && (!(bid > 0) || !(ask > 0))) return null;
+    if (!(bid > 0) || !(ask > 0)) return {
+      ticker,bid,ask,avg7,demand,supply,spread:null,roi:null,qty:0,capitalUsed:0,cycleProfit:0,activityProfit:0,
+      quoteBid:null,quoteAsk:null
+    };
+
+    const quoteBid = bid + s.step;
+    const quoteAsk = ask - s.step;
+    if (!(quoteAsk > quoteBid)) return null;
+
+    const buyCostPer = quoteBid * (1 + s.fee);
+    const sellNetPer = quoteAsk * (1 - s.fee);
+    const netPer = sellNetPer - buyCostPer;
+    const roi = buyCostPer > 0 ? (netPer / buyCostPer) * 100 : null;
+    const spread = ask - bid;
+    const maxCapital = s.capital * s.allocation;
+    const qty = buyCostPer > 0 ? Math.floor(maxCapital / buyCostPer) : 0;
+    const capitalUsed = qty * buyCostPer;
+    const cycleProfit = qty * netPer;
+
+    const activityQty = Math.min(qty, Math.max(0, avg7 * s.marketShare));
+    const activityProfit = activityQty * netPer;
+
+    return {
+      ticker,bid,ask,avg7,demand,supply,spread,roi,qty,capitalUsed,cycleProfit,activityProfit,
+      quoteBid,quoteAsk,netPer
+    };
+  }
+
+  function compute() {
+    const s = settings();
+    const ex = $("exchange").value;
+    rows = raw
+      .filter(r => exchangeCode(r) === ex)
+      .map(r => analyze(r,s))
+      .filter(Boolean)
+      .filter(r => (r.roi ?? -Infinity) >= s.minRoi)
+      .filter(r => r.avg7 >= s.minVolume)
+      .filter(r => !s.search || r.ticker.includes(s.search))
+      .filter(r => !s.quickSearch || r.ticker.includes(s.quickSearch));
+
+    rows.sort((a,b) => compare(a,b,sortKey) * sortDir);
+    render();
+  }
+
+  function compare(a,b,key) {
+    if (key === "ticker") return a.ticker.localeCompare(b.ticker);
+    const av = a[key], bv = b[key];
+    const aa = Number.isFinite(av) ? av : -Infinity;
+    const bb = Number.isFinite(bv) ? bv : -Infinity;
+    return aa === bb ? a.ticker.localeCompare(b.ticker) : (aa < bb ? -1 : 1);
+  }
+
+  function riskClass(r) {
+    if ((r.roi ?? 0) < 0) return "bad";
+    if (r.avg7 < 10 || r.qty === 0) return "warn";
+    return "good";
+  }
+
+  function render() {
+    const tbody = $("body");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="13" class="empty">No candidates match the current exchange and filters.</td></tr>`;
+    } else {
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td><span class="ticker">${escapeHtml(r.ticker)}</span></td>
+          <td>${money(r.bid)}</td>
+          <td>${money(r.ask)}</td>
+          <td>${money(r.spread)}</td>
+          <td class="${riskClass(r)}">${pct(r.roi)}</td>
+          <td>${fmt(r.avg7,1)}</td>
+          <td>${fmt(r.demand,0)}</td>
+          <td>${fmt(r.supply,0)}</td>
+          <td>${fmt(r.qty,0)}</td>
+          <td>${money(r.capitalUsed)}</td>
+          <td class="${r.cycleProfit >= 0 ? "good":"bad"}">${money(r.cycleProfit)}</td>
+          <td class="${r.activityProfit >= 0 ? "good":"bad"}">${money(r.activityProfit)}</td>
+          <td><button class="copy" data-copy="CXPO ${escapeAttr(r.ticker)} ${escapeAttr($("exchange").value)}">copy CXPO</button></td>
+        </tr>`).join("");
+    }
+
+    $("sCandidates").textContent = fmt(rows.length,0);
+    const bestRoi = [...rows].sort((a,b)=>(b.roi??-Infinity)-(a.roi??-Infinity))[0];
+    const bestProfit = [...rows].sort((a,b)=>(b.cycleProfit??-Infinity)-(a.cycleProfit??-Infinity))[0];
+    const bestActivity = [...rows].sort((a,b)=>(b.activityProfit??-Infinity)-(a.activityProfit??-Infinity))[0];
+
+    $("sRoi").textContent = bestRoi ? `${bestRoi.ticker} ${pct(bestRoi.roi)}` : "—";
+    $("sProfit").textContent = bestProfit ? `${bestProfit.ticker} ${money(bestProfit.cycleProfit)}` : "—";
+    $("sActivity").textContent = bestActivity ? `${bestActivity.ticker} ${money(bestActivity.activityProfit)}` : "—";
+    $("sTime").textContent = loadedAt ? loadedAt.toLocaleString() : "—";
+  }
+
+  function saveCache(data) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+      localStorage.setItem(CACHE_TIME_KEY, String(Date.now()));
+    } catch (err) {
+      console.warn("Could not cache market data:", err);
+    }
+  }
+
+  function loadCache() {
+    try {
+      const text = localStorage.getItem(CACHE_KEY);
+      if (!text) return false;
+      raw = normalizeArray(JSON.parse(text));
+      const t = Number(localStorage.getItem(CACHE_TIME_KEY));
+      loadedAt = Number.isFinite(t) && t > 0 ? new Date(t) : new Date();
+      hydrateExchanges();
+      setStatus(`Cached · ${raw.length.toLocaleString()} markets`, "ok");
+      showNotice("Showing the last market snapshot saved in this browser while the hosted copy loads.");
+      compute();
+      return true;
+    } catch (err) {
+      console.warn("Could not restore cached market data:", err);
+      return false;
+    }
+  }
+
+  async function fetchJson(url) {
+    const res = await fetch(url + (url.includes("?") ? "&" : "?") + "v=" + Date.now(), {
+      method: "GET",
+      headers: {"Accept":"application/json"},
+      cache: "no-store"
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  }
+
+  async function fetchFio() {
+    setStatus("Loading hosted market data…");
+    $("refresh").disabled = true;
+
+    try {
+      const [data, meta] = await Promise.all([
+        fetchJson(DATA_URL),
+        fetchJson(META_URL).catch(() => null)
+      ]);
+
+      const normalized = normalizeArray(data);
+      if (!normalized.length) throw new Error("Hosted market snapshot is empty.");
+
+      raw = normalized;
+      const stamp = meta?.updated_at ? new Date(meta.updated_at) : new Date();
+      loadedAt = Number.isNaN(stamp.getTime()) ? new Date() : stamp;
+
+      hydrateExchanges();
+      saveCache(data);
+      showNotice(meta?.source
+        ? `Market snapshot source: ${meta.source}. GitHub refreshes this file automatically.`
+        : "");
+      setStatus(`Hosted · ${raw.length.toLocaleString()} markets`, "ok");
+      compute();
+    } catch (err) {
+      console.error(err);
+      if (raw.length) {
+        setStatus("Hosted refresh failed · cached data shown", "err");
+        showNotice(`Could not load the hosted market snapshot, so cached data is still shown. ${err.message}`);
+      } else {
+        setStatus("Market data not ready", "err");
+        showNotice(
+          "The hosted snapshot is not available yet. On a newly published site, run the GitHub Pages workflow once from the Actions tab, then reload this page. " +
+          `Details: ${err.message}`
+        );
+      }
+    } finally {
+      $("refresh").disabled = false;
+    }
+  }
+
+  async function loadJson(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      raw = normalizeArray(JSON.parse(text));
+      loadedAt = new Date(file.lastModified || Date.now());
+      hydrateExchanges();
+      showNotice("");
+      setStatus(`JSON · ${raw.length.toLocaleString()} markets`, "ok");
+      compute();
+    } catch (err) {
+      console.error(err);
+      setStatus("Bad JSON", "err");
+      showNotice(`Could not load that file: ${err.message}`);
+    }
+  }
+
+  function exportCsv() {
+    if (!rows.length) return;
+    const ex = $("exchange").value;
+    const headers = ["Exchange","Material","Bid","Ask","QuotedBid","QuotedAsk","Spread","NetROI_pct","AvgTraded7D_perDay","Demand","Supply","QtyPerCycle","CapitalUsed","CycleProfit","ActivityAdjustedProfit"];
+    const lines = [headers.join(",")];
+    for (const r of rows) {
+      lines.push([
+        ex,r.ticker,r.bid,r.ask,r.quoteBid,r.quoteAsk,r.spread,r.roi,r.avg7,r.demand,r.supply,r.qty,r.capitalUsed,r.cycleProfit,r.activityProfit
+      ].map(csvCell).join(","));
+    }
+    const blob = new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `prun-station-trades-${ex || "exchange"}.csv`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+
+  function csvCell(v) {
+    const s = v == null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replaceAll('"','""')}"` : s;
+  }
+
+  function reset() {
+    $("capital").value = 100000;
+    $("allocation").value = 20;
+    $("marketShare").value = 5;
+    $("step").value = 0.01;
+    $("fee").value = 0;
+    $("minRoi").value = 1;
+    $("minVolume").value = 10;
+    $("search").value = "";
+    $("quickSearch").value = "";
+    $("requireTwoSided").checked = true;
+    sortKey = "activityProfit";
+    sortDir = -1;
+    compute();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+  function escapeAttr(s){ return escapeHtml(s); }
+
+  $("refresh").addEventListener("click", fetchFio);
+  $("jsonFile").addEventListener("change", e => loadJson(e.target.files?.[0]));
+  $("exchange").addEventListener("change", compute);
+  $("exportCsv").addEventListener("click", exportCsv);
+  $("reset").addEventListener("click", reset);
+
+  controls.forEach(id => {
+    const el = $(id);
+    el.addEventListener(el.type === "checkbox" ? "change" : "input", compute);
+  });
+
+  document.querySelector("thead").addEventListener("click", e => {
+    const th = e.target.closest("th[data-sort]");
+    if (!th) return;
+    const key = th.dataset.sort;
+    if (sortKey === key) sortDir *= -1;
+    else {
+      sortKey = key;
+      sortDir = key === "ticker" ? 1 : -1;
+    }
+    compute();
+  });
+
+  $("body").addEventListener("click", async e => {
+    const btn = e.target.closest("button[data-copy]");
+    if (!btn) return;
+    const text = btn.dataset.copy;
+    try {
+      await navigator.clipboard.writeText(text);
+      const old = btn.textContent;
+      btn.textContent = "copied";
+      setTimeout(()=>btn.textContent=old,900);
+    } catch {
+      prompt("Copy this APEX command:", text);
+    }
+  });
+
+  loadCache();
+  fetchFio();
+})();
+</script>
+</body>
+</html>
